@@ -1,0 +1,35 @@
+from flask import Flask, jsonify
+from flask_cors import CORS
+import json
+import time
+import os
+
+app = Flask(__name__)
+CORS(app)
+
+LOG_FILE = "/var/log/snort/snort.json"  # Path to Snort JSON logs
+
+def read_snort_logs():
+    alerts = []
+    if os.path.exists(LOG_FILE):
+        with open(LOG_FILE, "r") as file:
+            for line in file.readlines():
+                try:
+                    log = json.loads(line)
+                    alerts.append({
+                        "timestamp": log.get("timestamp"),
+                        "source": log.get("src_ip"),
+                        "dest": log.get("dest_ip"),
+                        "protocol": log.get("proto"),
+                        "alert": log.get("alert", {}).get("signature")
+                    })
+                except json.JSONDecodeError:
+                    continue
+    return alerts
+
+@app.route("/alerts", methods=["GET"])
+def get_alerts():
+    return jsonify(read_snort_logs())
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=1234, debug=True)
